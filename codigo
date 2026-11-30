@@ -1,0 +1,114 @@
+#include <Servo.h>
+
+// Definindo o pino do botão de acionamento
+const int pinoBotao = 8;
+
+// Criando os objetos para cada servo
+Servo baseServo;   // Pino D5 - Base (Esquerda/Direita)
+Servo meioServo;   // Pino D3 - Ombro / Meio (Sobe/Desce)
+Servo punhoServo;  // Pino D9 - Punho / Final do braço
+Servo garraServo;  // Pino D6 - Garra (Abre/Fecha)
+
+// Velocidade do movimento (quanto maior o valor do delay, mais lento e suave será o braço)
+const int VELOCIDADE_MOVIMENTO = 15; // Tente valores entre 10 (mais rápido) e 30 (mais lento)
+
+void setup() {
+  Serial.begin(9600);
+  Serial.println("\n[SISTEMA] Inicializando braco mecanico com movimentos suaves...");
+
+  // Configura o botão como entrada com resistor pull-up interno
+  pinMode(pinoBotao, INPUT_PULLUP);
+
+  // Vinculando os servos aos pinos corretos
+  baseServo.attach(5);
+  meioServo.attach(3);
+  punhoServo.attach(9);
+  garraServo.attach(6);
+  
+  // Posição inicial (Repouso / Espera)
+  baseServo.write(90);    
+  meioServo.write(90);    
+  punhoServo.write(110);   
+  garraServo.write(0);  
+  
+  delay(1000);
+  Serial.println("[PRONTO] Pressione o botao no pino D8 para iniciar o ciclo!");
+}
+
+void loop() {
+  // Verifica se o botão foi pressionado (nível LOW)
+  if (digitalRead(pinoBotao) == LOW) {
+    
+    // Pequeno atraso para evitar ruído (debounce)
+    delay(50);
+    if (digitalRead(pinoBotao) == LOW) {
+      
+      Serial.println("\n--- Botao acionado! Iniciando rotina suave da lata ---");
+      
+      // --- PASSO 1: Preparar para pegar a lata ---
+      Serial.println("Passo 1: Abrindo a garra e posicionando suavemente...");
+      // Movendo os motores juntos ou em sequência com suavidade
+      moverSuave(garraServo, 15);
+      moverSuave(meioServo, 0);
+      moverSuave(punhoServo, 140);
+      delay(500);
+      
+      // --- PASSO 2: Fechar a garra para segurar a lata ---
+      Serial.println("Passo 2: Fechando a garra suavemente na lata...");
+      moverSuave(garraServo, 80);
+      delay(500);
+      
+      // --- PASSO 3: Levantar a lata ---
+      Serial.println("Passo 3: Levantando o braço com suavidade...");
+      moverSuave(meioServo, 165);
+      delay(500);
+      
+      // --- PASSO 4: Girar para a direita ---
+      Serial.println("Passo 4: Girando a base suavemente para a direita...");
+      moverSuave(baseServo, 15);
+      delay(500);
+      
+      // --- PASSO 5: Depositar a lata ---
+      Serial.println("Passo 5: Abrindo a garra suavemente para soltar a lata...");
+      moverSuave(garraServo, 0);
+      delay(500);
+      
+      // --- PASSO 6: Retornar à posição inicial ---
+      Serial.println("Passo 6: Retornando braço e base para o repouso com suavidade...");
+      moverSuave(baseServo, 90);
+      moverSuave(meioServo, 90);
+      moverSuave(punhoServo, 110);
+      moverSuave(garraServo, 0);
+      delay(1000);
+      
+      Serial.println("--- Ciclo concluido com sucesso! Aguardando novo toque --- \n");
+
+      // Aguarda o botão ser solto para não repetir o ciclo sem querer
+      while (digitalRead(pinoBotao) == LOW) {
+        delay(10);
+      }
+    }
+  }
+}
+
+// --- FUNÇÃO PARA CRIAR MOVIMENTO SUAVE ---
+void moverSuave(Servo &servoObjeto, int anguloDestino) {
+  // Como a biblioteca Servo não guarda o ângulo atual de forma nativa na maioria das versões,
+  // podemos ler a última posição enviada usando servoObjeto.read()
+  int anguloAtual = servoObjeto.read();
+
+  // Se o ângulo atual for menor que o de destino, avança de grau em grau
+  if (anguloAtual < anguloDestino) {
+    for (int pos = anguloAtual; pos <= anguloDestino; pos++) {
+      servoObjeto.write(pos);
+      delay(VELOCIDADE_MOVIMENTO); // Controla a velocidade do passo
+    }
+  } 
+  // Se o ângulo atual for maior que o de destino, recua de grau em grau
+  else {
+    for (int pos = anguloAtual; pos >= anguloDestino; pos--) {
+      servoObjeto.write(pos);
+      delay(VELOCIDADE_MOVIMENTO); // Controla a velocidade do passo
+    }
+  }
+}
